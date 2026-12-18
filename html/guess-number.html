@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>猜数字 · 1A1B</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            color: #e8ecf5;
+        }
+
+        .game {
+            width: 100%;
+            max-width: 420px;
+            padding: 28px 24px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 6px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .subtitle { color: #8f9bb3; font-size: 0.9rem; margin-bottom: 18px; }
+
+        .stats {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .stats > div {
+            flex: 1;
+            padding: 8px 4px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+        }
+
+        .stats .label { display: block; font-size: 0.75rem; color: #8f9bb3; margin-bottom: 2px; }
+        .stats strong { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+
+        .input-row { display: flex; gap: 10px; }
+
+        #guess {
+            flex: 1;
+            min-width: 0;
+            padding: 12px;
+            font-size: 1.6rem;
+            font-family: 'SF Mono', Menlo, Consolas, monospace;
+            letter-spacing: 0.4em;
+            text-align: center;
+            color: #ffd700;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            outline: none;
+        }
+
+        #guess:focus { border-color: #ffd700; }
+        #guess::placeholder { color: rgba(255, 255, 255, 0.2); letter-spacing: 0.2em; }
+
+        button {
+            padding: 12px 18px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #16213e;
+            background: #ffd700;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+
+        button:hover:not(:disabled) { opacity: 0.85; }
+        button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        .ghost {
+            color: #cfd6e6;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+
+        .msg { min-height: 22px; margin: 14px 0 6px; font-size: 0.95rem; color: #ff7b7b; }
+        .msg.win { color: #6ee7a0; font-size: 1.1rem; font-weight: 600; }
+
+        .history {
+            list-style: none;
+            max-height: 300px;
+            overflow-y: auto;
+            margin: 10px 0 18px;
+            text-align: left;
+        }
+
+        .history li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 14px;
+            margin-bottom: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            font-family: 'SF Mono', Menlo, Consolas, monospace;
+            animation: pop 0.2s ease-out;
+        }
+
+        @keyframes pop {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .guess-num { font-size: 1.2rem; letter-spacing: 0.25em; }
+        .feedback { font-size: 1.1rem; font-weight: 700; }
+        .feedback .a { color: #ffd700; margin-right: 4px; }
+        .feedback .b { color: #4dd0e1; }
+        .feedback.zero { color: #6b7690; }
+
+        .actions { display: flex; gap: 10px; }
+        .actions button { flex: 1; }
+    </style>
+</head>
+<body>
+    <div class="game">
+        <h1>猜数字</h1>
+        <p class="subtitle">谜底和猜的数字都是 4 位互不重复的数字（可含 0），10 次机会猜中它</p>
+
+        <div class="stats">
+            <div><span class="label">剩余机会</span><strong id="left">10</strong></div>
+            <div><span class="label">用时</span><strong id="timer">0.0s</strong></div>
+            <div><span class="label">最佳</span><strong id="best">—</strong></div>
+        </div>
+
+        <div class="input-row">
+            <input id="guess" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="____" autofocus>
+            <button id="submit">猜</button>
+        </div>
+
+        <div id="msg" class="msg"></div>
+        <ol id="history" class="history"></ol>
+
+        <div class="actions">
+            <button id="auto" class="ghost">自动猜一次</button>
+            <button id="restart" class="ghost">重新开始</button>
+        </div>
+    </div>
+
+    <script>
+        function newSecret() {
+            const digits = '0123456789'.split('');
+            for (let i = digits.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [digits[i], digits[j]] = [digits[j], digits[i]];
+            }
+            return digits.slice(0, 4).join('');
+        }
+
+        function calcFeedback(secret, guess) {
+            let a = 0;
+            const secretRest = {};
+            const guessRest = {};
+            for (let i = 0; i < 4; i++) {
+                if (secret[i] === guess[i]) {
+                    a++;
+                } else {
+                    secretRest[secret[i]] = (secretRest[secret[i]] || 0) + 1;
+                    guessRest[guess[i]] = (guessRest[guess[i]] || 0) + 1;
+                }
+            }
+            let b = 0;
+            for (const d in guessRest) b += Math.min(guessRest[d], secretRest[d] || 0);
+            return { a, b };
+        }
+
+        const MAX_TURNS = 10;
+        const BEST_KEY = 'guess-number-best';
+
+        const input = document.getElementById('guess');
+        const submitBtn = document.getElementById('submit');
+        const restartBtn = document.getElementById('restart');
+        const autoBtn = document.getElementById('auto');
+        const msgEl = document.getElementById('msg');
+        const historyEl = document.getElementById('history');
+        const leftEl = document.getElementById('left');
+        const timerEl = document.getElementById('timer');
+        const bestEl = document.getElementById('best');
+
+        let secret = '';
+        let finished = false;
+        let turns = 0;
+        const history = [];
+        let startTime = 0;
+        let timerId = null;
+
+        function formatMs(ms) {
+            const s = ms / 1000;
+            return s < 60 ? s.toFixed(1) + 's' : Math.floor(s / 60) + 'm' + Math.round(s % 60) + 's';
+        }
+
+        function setMsg(text, win) {
+            msgEl.textContent = text;
+            msgEl.className = win ? 'msg win' : 'msg';
+        }
+
+        function loadBest() {
+            try { return JSON.parse(localStorage.getItem(BEST_KEY)) || {}; } catch { return {}; }
+        }
+
+        function renderBest(best) {
+            const parts = [];
+            if (best.turns) parts.push(best.turns + ' 步');
+            if (best.ms) parts.push(formatMs(best.ms));
+            bestEl.textContent = parts.length ? parts.join(' · ') : '—';
+        }
+
+        function updateBest(usedTurns, usedMs) {
+            const best = loadBest();
+            let record = false;
+            if (!best.turns || usedTurns < best.turns) { best.turns = usedTurns; record = true; }
+            if (!best.ms || usedMs < best.ms) { best.ms = usedMs; record = true; }
+            if (record) {
+                try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch {}
+            }
+            renderBest(best);
+            return record;
+        }
+
+        function startTimer() {
+            clearInterval(timerId);
+            startTime = Date.now();
+            timerEl.textContent = '0.0s';
+            timerId = setInterval(() => {
+                timerEl.textContent = formatMs(Date.now() - startTime);
+            }, 100);
+        }
+
+        function stopTimer() {
+            clearInterval(timerId);
+            timerId = null;
+            return Date.now() - startTime;
+        }
+
+        function endGame() {
+            finished = true;
+            input.disabled = true;
+            submitBtn.disabled = true;
+            autoBtn.disabled = true;
+        }
+
+        function reset() {
+            secret = newSecret();
+            finished = false;
+            turns = 0;
+            history.length = 0;
+            historyEl.innerHTML = '';
+            leftEl.textContent = MAX_TURNS;
+            setMsg('');
+            input.value = '';
+            input.disabled = false;
+            submitBtn.disabled = false;
+            autoBtn.disabled = false;
+            renderBest(loadBest());
+            startTimer();
+            input.focus();
+        }
+
+        function submit() {
+            if (finished) return;
+            const guess = input.value.trim();
+            if (!/^\d{4}$/.test(guess)) {
+                setMsg('请输入 4 位数字');
+                return;
+            }
+            if (new Set(guess).size !== 4) {
+                setMsg('4 位数字不能重复');
+                return;
+            }
+            setMsg('');
+            turns++;
+            leftEl.textContent = MAX_TURNS - turns;
+            const { a, b } = calcFeedback(secret, guess);
+            history.push({ guess, a, b });
+
+            const li = document.createElement('li');
+            const num = document.createElement('span');
+            num.className = 'guess-num';
+            num.textContent = `${turns}. ${guess}`;
+            const fb = document.createElement('span');
+            fb.className = 'feedback' + (a === 0 && b === 0 ? ' zero' : '');
+            const aEl = document.createElement('span');
+            aEl.className = 'a';
+            aEl.textContent = `${a}A`;
+            const bEl = document.createElement('span');
+            bEl.className = 'b';
+            bEl.textContent = `${b}B`;
+            fb.append(aEl, bEl);
+            li.append(num, fb);
+            historyEl.prepend(li);
+
+            input.value = '';
+            input.focus();
+
+            if (a === 4) {
+                const ms = stopTimer();
+                const record = updateBest(turns, ms);
+                endGame();
+                setMsg(`猜中了！答案就是 ${secret}，用了 ${turns} 次 / ${formatMs(ms)}${record ? ' 🏆 新纪录' : ''}`, true);
+            } else if (turns >= MAX_TURNS) {
+                stopTimer();
+                endGame();
+                setMsg(`机会用完了，答案是 ${secret}，再来一局吧`);
+            }
+        }
+
+        function autoGuess() {
+            if (finished) return;
+            const candidates = [];
+            for (let n = 0; n < 10000; n++) {
+                const s = String(n).padStart(4, '0');
+                if (new Set(s).size !== 4) continue;
+                if (history.every(h => {
+                    const r = calcFeedback(s, h.guess);
+                    return r.a === h.a && r.b === h.b;
+                })) candidates.push(s);
+            }
+            if (!candidates.length) return;
+            input.value = candidates[Math.floor(Math.random() * candidates.length)];
+            submit();
+        }
+
+        submitBtn.addEventListener('click', submit);
+        autoBtn.addEventListener('click', autoGuess);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submit();
+        });
+        restartBtn.addEventListener('click', reset);
+
+        reset();
+    </script>
+</body>
+</html>
