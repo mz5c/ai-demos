@@ -41,26 +41,30 @@ python3 -m http.server 8080
 
 > 直接双击打开（`file://` 协议）时，个别依赖网络 CDN、Canvas 或需要读取本地资源的页面行为可能受浏览器限制；遇到问题请改用本地 HTTP 服务。
 
-### 2. 运行 Godot 版猜数字
+### 2. 运行 Godot 项目
 
-需要 Godot 4.x（项目使用 Godot 4.8 stable 开发与验证）：
+需要 Godot 4.x（项目使用 Godot 4.8 stable 开发与验证），现有两个项目：猜数字 1A1B 与朱利亚集合。
 
 ```bash
 # 命令行运行（godot 在 PATH 中）
 godot --path godot/guess-number
+godot --path godot/julia
 
 # macOS 示例
 open -a Godot --args --path "$(pwd)/godot/guess-number"
+/Applications/Godot.app/Contents/MacOS/Godot --path godot/julia
 ```
 
-无头逻辑测试：
+无头测试：
 
 ```bash
 godot --headless --path godot/guess-number --script res://test_logic.gd
-# 预期输出：all ok
+godot --headless --path godot/julia --script res://test_logic.gd
+godot --headless --path godot/julia --script res://test_ui.gd
+# 预期输出依次为：all ok / all ok / ui all ok
 ```
 
-更多说明见 [`godot/guess-number/README.md`](godot/guess-number/README.md)。
+更多说明见 [`godot/guess-number/README.md`](godot/guess-number/README.md) 与 [`godot/julia/README.md`](godot/julia/README.md)。
 
 ### 3. 运行 Java 诊断示例
 
@@ -142,11 +146,19 @@ ai-demos/
 │       ├── index.html
 │       └── README.md                # 接口文档与页面说明
 ├── godot/
-│   └── guess-number/                # Godot 4 版猜数字 1A1B
+│   ├── guess-number/                # Godot 4 版猜数字 1A1B
+│   │   ├── project.godot
+│   │   ├── main.tscn
+│   │   ├── main.gd
+│   │   ├── test_logic.gd
+│   │   └── README.md
+│   └── julia/                       # Godot 4 版朱利亚集合（Shader 实时渲染）
 │       ├── project.godot
 │       ├── main.tscn
 │       ├── main.gd
+│       ├── julia.gdshader
 │       ├── test_logic.gd
+│       ├── test_ui.gd
 │       └── README.md
 ├── java/
 │   └── JvmTest.java                 # JVM 诊断工具测试程序
@@ -411,6 +423,30 @@ ai-demos/
 
 ---
 
+## Godot 版朱利亚集合 — `godot/julia/`
+
+网页版 `html/julia.html` 的 Godot 4 复刻，功能基本对齐：
+
+- 使用 fragment shader（`julia.gdshader`）在 GPU 上全屏实时渲染朱利亚集合，平滑逃逸时间着色（HSL 调色板公式与网页版一致），集合内部为深黑
+- 两个「拖动模式」按钮可切换拖动行为：**拖动调 c**（指针映射到 `c ∈ [-2, 2] × [-2, 2]`）或 **拖动移动视图**（平移视图，不改变 `c`）
+- 「实部 Re(c)」「虚部 Im(c)」滑条；预设下拉（经典树枝、螺旋、闪电、羽毛、兔子、漩涡、雪花）+ 随机按钮；手动修改后显示「自定义」
+- 滚轮以光标位置为锚点缩放（0.4×–300×）；放大、缩小、重置视图按钮；快捷键 `空格` 重置视图、`R` 恢复默认 `c = (-0.8, 0.156)`
+- 左侧固定侧栏放置全部配置项，实时参数显示在侧栏底部；右侧画布占满剩余空间
+- 实时显示缩放倍数、迭代次数、`c` 与视图中心；迭代次数随缩放深度增长，上限 600
+- 窗口按 2x HiDPI 配置：基准视口 1000×640、窗口 2000×1280 物理像素（`canvas_items` + `expand`）；1x 屏同样需要减半窗口 override；当前未包含导出模板/预设
+- Shader 使用 32 位浮点，极限深缩放会有精度限制；网页版为 64 位 JS 精度
+- 纯逻辑（坐标映射、缩放锚点、平移公式、迭代次数、预设查找、边界钳制）位于 `main.gd` 静态函数，由 `test_logic.gd` 无头测试覆盖（输出 `all ok`）
+- 按钮、预设下拉与滑条支持 Tab 键盘聚焦并带强调色焦点框；画布支持点击聚焦
+- `test_ui.gd` 通过无头模式向根视口注入真实 GUI 输入事件，覆盖侧栏布局、画布坐标换算、点击 / 拖动调 `c`、平移、滚轮锚点、丢失鼠标松开、失焦取消拖动、按钮、滑条、预设与快捷键（输出 `ui all ok`）
+
+**实现要点**（详见 [`godot/julia/README.md`](godot/julia/README.md)）：
+
+- 界面以代码构建：`HBoxContainer` 分为左侧 320 像素侧栏（配置 + 底部实时参数）与右侧 `ColorRect` 画布（挂 `ShaderMaterial`）
+- 画布 `gui_input` 处理滚轮与左键按下，直接使用控件局部坐标；拖动中的鼠标移动与松开在 `_input` 中全局跟踪并换算为画布局部坐标，不拦截松开事件以免 GUI `mouse_focus` 卡在画布；鼠标在窗口外松开（motion 无左键掩码）或窗口失焦时自动结束拖动
+- 窗口尺寸变化时更新 `u_aspect`，保持复平面比例
+
+---
+
 ## 其他语言项目
 
 ### Java · JVM 诊断工具测试程序 — `java/JvmTest.java`
@@ -489,7 +525,7 @@ python3 test-sse/server.py
    - `html/snake-doodle/SNAKE_GAMEPLAY.md` 中 v1 文件名写作 `snake.html`，实际文件为 `snake-doodle.html`
    - `html/test-agnes-video-v2.0/README.md` 中页面文件写作 `video_test.html`，实际入口为 `index.html`
    - 儿童算术游戏实际标题为「算术小达人」，文件名仍保留 `kids-addition.html`
-4. **Godot 高 DPI**：窗口按 2x 物理像素配置，在非 Retina（1x）屏幕上会以 1440×1600 显示而过大；导出独立可执行文件前需先安装导出模板并处理窗口尺寸。
-5. **测试覆盖**：仓库没有统一的自动化测试套件；Godot 版配有 `test_logic.gd` 无头测试，其余项目主要靠浏览器/手工验证。
+4. **Godot 高 DPI**：窗口按 2x 物理像素配置（猜数字 1440×1600、朱利亚集合 2000×1280），在非 Retina（1x）屏幕上会显示过大；导出独立可执行文件前需先安装导出模板并处理窗口尺寸。
+5. **测试覆盖**：仓库没有统一的自动化测试套件；两个 Godot 项目均配有 `test_logic.gd` 无头测试，朱利亚集合另有 `test_ui.gd` GUI 回归测试，其余项目主要靠浏览器/手工验证。
 6. **Python 依赖**：`pygame`、`fastapi`、`uvicorn` 未在仓库中固定版本，请使用 Python 3 环境安装。
 7. **提交约定**：`docs/` 目录与 `.godot/` 缓存不纳入版本控制；提交信息使用 `feat:`、`fix:` 等中文前缀。
