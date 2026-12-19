@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>汉诺塔 · Tower of Hanoi</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            color: #e8ecf5;
+        }
+
+        .game {
+            width: 100%;
+            max-width: 560px;
+            padding: 26px 24px 24px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 6px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .subtitle {
+            color: #8f9bb3;
+            font-size: 0.88rem;
+            margin-bottom: 18px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .stats > div {
+            flex: 1;
+            padding: 8px 4px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+        }
+
+        .stats .label {
+            display: block;
+            font-size: 0.75rem;
+            color: #8f9bb3;
+            margin-bottom: 2px;
+        }
+
+        .stats strong {
+            font-size: 1.05rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .levels {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .levels .label {
+            color: #8f9bb3;
+            font-size: 0.85rem;
+            margin-right: 2px;
+        }
+
+        .level-btn {
+            min-width: 34px;
+            padding: 6px 0;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #cfd6e6;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .level-btn:hover { border-color: rgba(255, 255, 255, 0.5); }
+        .level-btn.active { color: #16213e; background: #ffd700; border-color: #ffd700; }
+        .level-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        .stage {
+            position: relative;
+            height: 320px;
+            margin-bottom: 8px;
+            background: rgba(0, 0, 0, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .peg {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 33.3333%;
+            cursor: pointer;
+        }
+
+        .peg[data-peg="0"] { left: 0; }
+        .peg[data-peg="1"] { left: 33.3333%; }
+        .peg[data-peg="2"] { left: 66.6667%; }
+
+        .peg::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 26px;
+            width: 10px;
+            height: 236px;
+            border-radius: 5px 5px 0 0;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.12));
+            transition: background 0.2s;
+        }
+
+        .peg::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 14px;
+            width: 86%;
+            height: 12px;
+            border-radius: 6px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.1));
+        }
+
+        .peg:hover::before {
+            background: linear-gradient(180deg, rgba(255, 215, 0, 0.55), rgba(255, 215, 0, 0.2));
+        }
+
+        .peg-label {
+            position: absolute;
+            top: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #8f9bb3;
+            font-size: 0.85rem;
+            pointer-events: none;
+        }
+
+        .disk {
+            position: absolute;
+            height: 26px;
+            border-radius: 13px;
+            background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 55%);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+            transition: left 0.22s ease, bottom 0.22s ease, filter 0.15s;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .disk.selected {
+            filter: brightness(1.2);
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8), 0 6px 16px rgba(0, 0, 0, 0.45);
+            z-index: 20;
+        }
+
+        .msg {
+            min-height: 24px;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+            color: #ff7b7b;
+        }
+
+        .msg.win {
+            color: #6ee7a0;
+            font-weight: 600;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .actions button {
+            flex: 1;
+            padding: 11px 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #cfd6e6;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .actions button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+
+        .actions button:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="game">
+        <h1>汉诺塔</h1>
+        <p class="subtitle">把所有圆盘从 A 柱移到 C 柱，每次只能移动一个，大盘不能放在小盘上</p>
+
+        <div class="stats">
+            <div><span class="label">步数</span><strong id="steps">0</strong></div>
+            <div><span class="label">最少步数</span><strong id="minSteps">7</strong></div>
+            <div><span class="label">用时</span><strong id="timer">0.0s</strong></div>
+        </div>
+
+        <div class="levels">
+            <span class="label">盘数</span>
+            <button class="level-btn" data-n="3">3</button>
+            <button class="level-btn" data-n="4">4</button>
+            <button class="level-btn" data-n="5">5</button>
+            <button class="level-btn" data-n="6">6</button>
+            <button class="level-btn" data-n="7">7</button>
+            <button class="level-btn" data-n="8">8</button>
+        </div>
+
+        <div id="stage" class="stage">
+            <div class="peg" data-peg="0"><span class="peg-label">A</span></div>
+            <div class="peg" data-peg="1"><span class="peg-label">B</span></div>
+            <div class="peg" data-peg="2"><span class="peg-label">C</span></div>
+        </div>
+
+        <div id="msg" class="msg"></div>
+
+        <div class="actions">
+            <button id="undo">撤销</button>
+            <button id="demo">自动演示</button>
+            <button id="restart">重新开始</button>
+        </div>
+    </div>
+
+    <script>
+        const PALETTE = ['#ffd700', '#ffb347', '#ff8a65', '#ff6b8b', '#c084fc', '#7c9bff', '#4dd0e1', '#6ee7a0'];
+        const DISK_H = 26;
+        const BASE_TOP = 26;
+        const LIFT = 18;
+
+        const stage = document.getElementById('stage');
+        const stepsEl = document.getElementById('steps');
+        const minStepsEl = document.getElementById('minSteps');
+        const timerEl = document.getElementById('timer');
+        const msgEl = document.getElementById('msg');
+        const undoBtn = document.getElementById('undo');
+        const demoBtn = document.getElementById('demo');
+        const restartBtn = document.getElementById('restart');
+        const pegEls = [...stage.querySelectorAll('.peg')];
+        const levelBtns = [...document.querySelectorAll('.level-btn')];
+
+        let n = 3;
+        let pegs = [];
+        let diskEls = [];
+        let selected = null;
+        let moves = [];
+        let moveCount = 0;
+        let finished = false;
+        let demoRunning = false;
+        let demoTimer = null;
+        let startTime = null;
+        let timerId = null;
+
+        function buildSolution(k, from, to, aux, seq) {
+            if (k === 0) return;
+            buildSolution(k - 1, from, aux, to, seq);
+            seq.push([from, to]);
+            buildSolution(k - 1, aux, to, from, seq);
+        }
+
+        function formatTime(ms) {
+            const s = ms / 1000;
+            return s < 60 ? s.toFixed(1) + 's' : Math.floor(s / 60) + 'm' + Math.round(s % 60) + 's';
+        }
+
+        function setMsg(text, win) {
+            msgEl.textContent = text;
+            msgEl.className = win ? 'msg win' : 'msg';
+        }
+
+        function startTimer() {
+            if (timerId) return;
+            timerId = setInterval(() => {
+                if (startTime !== null) timerEl.textContent = formatTime(Date.now() - startTime);
+            }, 100);
+        }
+
+        function stopTimer() {
+            if (timerId) {
+                clearInterval(timerId);
+                timerId = null;
+            }
+        }
+
+        function stopDemo() {
+            if (demoTimer !== null) {
+                clearTimeout(demoTimer);
+                demoTimer = null;
+            }
+            demoRunning = false;
+            demoBtn.textContent = '自动演示';
+        }
+
+        function buildDisks() {
+            stage.querySelectorAll('.disk').forEach((el) => el.remove());
+            diskEls = [];
+            for (let i = 0; i < n; i++) {
+                const el = document.createElement('div');
+                el.className = 'disk';
+                el.style.backgroundColor = PALETTE[i];
+                stage.appendChild(el);
+                diskEls[i] = el;
+            }
+        }
+
+        function render() {
+            const pegW = stage.clientWidth / 3;
+            const maxW = Math.max(40, pegW - 24);
+            const minW = Math.min(40, maxW * 0.5);
+            for (let p = 0; p < 3; p++) {
+                const stack = pegs[p];
+                for (let idx = 0; idx < stack.length; idx++) {
+                    const size = stack[idx];
+                    const el = diskEls[size];
+                    const w = minW + (maxW - minW) * (n === 1 ? 1 : size / (n - 1));
+                    const center = pegW * p + pegW / 2;
+                    const lifted = selected === p && idx === stack.length - 1;
+                    el.style.width = w + 'px';
+                    el.style.left = (center - w / 2) + 'px';
+                    el.style.bottom = (BASE_TOP + idx * DISK_H + (lifted ? LIFT : 0)) + 'px';
+                    el.classList.toggle('selected', lifted);
+                }
+            }
+            stepsEl.textContent = moveCount;
+            minStepsEl.textContent = (1 << n) - 1;
+            undoBtn.disabled = finished || demoRunning || moves.length === 0;
+            levelBtns.forEach((b) => { b.disabled = demoRunning; });
+        }
+
+        function reset() {
+            stopDemo();
+            stopTimer();
+            pegs = [[], [], []];
+            for (let i = n - 1; i >= 0; i--) pegs[0].push(i);
+            selected = null;
+            moves = [];
+            moveCount = 0;
+            finished = false;
+            startTime = null;
+            timerEl.textContent = '0.0s';
+            setMsg('');
+            buildDisks();
+            render();
+        }
+
+        function finish() {
+            finished = true;
+            stopTimer();
+            const elapsed = startTime === null ? 0 : Date.now() - startTime;
+            timerEl.textContent = formatTime(elapsed);
+            const min = (1 << n) - 1;
+            if (demoRunning) {
+                stopDemo();
+                setMsg(`演示完成！${n} 个盘最少需要 ${min} 步`, true);
+            } else if (moveCount === min) {
+                setMsg(`完美！${moveCount} 步 / ${formatTime(elapsed)}`, true);
+            } else {
+                setMsg(`完成！用了 ${moveCount} 步 / ${formatTime(elapsed)}，最少 ${min} 步`, true);
+            }
+            render();
+        }
+
+        function moveDisk(from, to, byPlayer) {
+            pegs[to].push(pegs[from].pop());
+            selected = null;
+            if (startTime === null) {
+                startTime = Date.now();
+                startTimer();
+            }
+            moveCount++;
+            if (byPlayer) moves.push([from, to]);
+            render();
+            if (pegs[2].length === n) finish();
+        }
+
+        function onPegClick(peg) {
+            if (finished || demoRunning) return;
+            if (selected === null) {
+                if (pegs[peg].length) {
+                    selected = peg;
+                    setMsg('');
+                    render();
+                }
+                return;
+            }
+            if (selected === peg) {
+                selected = null;
+                render();
+                return;
+            }
+            const disk = pegs[selected][pegs[selected].length - 1];
+            const target = pegs[peg][pegs[peg].length - 1];
+            if (target !== undefined && target < disk) {
+                setMsg('不能把大盘放在小盘上');
+                selected = null;
+                render();
+                return;
+            }
+            moveDisk(selected, peg, true);
+        }
+
+        function undo() {
+            if (demoRunning || finished || moves.length === 0) return;
+            const [from, to] = moves.pop();
+            pegs[from].push(pegs[to].pop());
+            moveCount--;
+            selected = null;
+            setMsg('');
+            render();
+        }
+
+        function toggleDemo() {
+            if (demoRunning) {
+                reset();
+                return;
+            }
+            reset();
+            demoRunning = true;
+            demoBtn.textContent = '停止演示';
+            render();
+            const seq = [];
+            buildSolution(n, 0, 2, 1, seq);
+            let idx = 0;
+            const delay = Math.max(120, 380 - (n - 3) * 40);
+            const tick = () => {
+                if (!demoRunning) return;
+                const [from, to] = seq[idx++];
+                moveDisk(from, to, false);
+                if (!demoRunning) return;
+                if (idx >= seq.length) {
+                    stopDemo();
+                    render();
+                    return;
+                }
+                demoTimer = setTimeout(tick, delay);
+            };
+            demoTimer = setTimeout(tick, 350);
+        }
+
+        function selectLevel(k) {
+            n = k;
+            levelBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.n) === n));
+            reset();
+        }
+
+        pegEls.forEach((el) => {
+            el.addEventListener('click', () => onPegClick(Number(el.dataset.peg)));
+        });
+        levelBtns.forEach((b) => {
+            b.addEventListener('click', () => {
+                if (Number(b.dataset.n) === n) return;
+                selectLevel(Number(b.dataset.n));
+            });
+        });
+        undoBtn.addEventListener('click', undo);
+        demoBtn.addEventListener('click', toggleDemo);
+        restartBtn.addEventListener('click', reset);
+        window.addEventListener('resize', render);
+
+        levelBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.n) === n));
+        reset();
+    </script>
+</body>
+</html>
