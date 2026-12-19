@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算术小达人 · 儿童加减法游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 18px;
+            background: linear-gradient(160deg, #dff6ff 0%, #fff0f6 60%, #fff7e0 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', Roboto, sans-serif;
+            color: #2b3a55;
+        }
+
+        .game {
+            width: 100%;
+            max-width: 480px;
+            padding: 24px 22px 22px;
+            background: rgba(255, 255, 255, 0.88);
+            border-radius: 28px;
+            box-shadow: 0 18px 50px rgba(101, 145, 210, 0.25);
+        }
+
+        .header {
+            position: relative;
+            margin-bottom: 14px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.65rem;
+            color: #ff8a3d;
+            letter-spacing: 0.02em;
+        }
+
+        .sound-btn {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 38px;
+            height: 38px;
+            font-size: 1.1rem;
+            background: #f4f8ff;
+            border: 1px solid #dbe7fb;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .stats {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .stats > div {
+            flex: 1;
+            padding: 8px 4px;
+            text-align: center;
+            background: #f4f8ff;
+            border-radius: 14px;
+        }
+
+        .stats .label {
+            display: block;
+            font-size: 0.75rem;
+            color: #7c8ca6;
+            margin-bottom: 2px;
+        }
+
+        .stats strong {
+            font-size: 1.1rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .levels {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .modes {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .level-btn, .mode-btn {
+            padding: 7px 14px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #6b7d99;
+            background: #fff;
+            border: 1px solid #dbe7fb;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .level-btn.active, .mode-btn.active {
+            color: #fff;
+            background: #ff8a3d;
+            border-color: #ff8a3d;
+        }
+
+        .question {
+            min-height: 190px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 0 8px;
+            animation: slideIn 0.25s ease-out;
+        }
+
+        .equation {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .term {
+            flex: 1 1 0;
+            max-width: 160px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .num, .op {
+            font-size: clamp(2rem, 8vw, 2.8rem);
+            font-weight: 800;
+            line-height: 1.1;
+            color: #2b3a55;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .op { color: #ff8a3d; }
+
+        .fruits {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: flex-start;
+            gap: 2px;
+            max-width: 150px;
+            line-height: 1;
+        }
+
+        .fruits span { line-height: 1; }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.96); }
+            to { opacity: 1; transform: none; }
+        }
+
+        .feedback {
+            min-height: 28px;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #7c8ca6;
+        }
+
+        .feedback.good { color: #2e9d55; }
+        .feedback.bad { color: #e85d75; }
+
+        .options {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .option-btn {
+            min-height: 78px;
+            font-size: 2rem;
+            font-weight: 800;
+            color: #2b3a55;
+            background: #fff;
+            border: 2px solid #cfe0ff;
+            border-radius: 18px;
+            cursor: pointer;
+            font-variant-numeric: tabular-nums;
+            transition: transform 0.12s, border-color 0.12s, background 0.15s, color 0.15s;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: #ffb347;
+            transform: translateY(-2px);
+        }
+
+        .option-btn:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .option-btn.correct {
+            color: #fff;
+            background: #4caf72;
+            border-color: #4caf72;
+            animation: pop 0.3s ease-out;
+        }
+
+        .option-btn.wrong {
+            color: #fff;
+            background: #e85d75;
+            border-color: #e85d75;
+            animation: shake 0.35s ease-out;
+        }
+
+        .option-btn:disabled { cursor: default; }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+
+        .restart {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #6b7d99;
+            background: #f4f8ff;
+            border: 1px solid #dbe7fb;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .restart:hover { background: #e9f1ff; }
+    </style>
+</head>
+<body>
+    <div class="game">
+        <div class="header">
+            <h1>🍎 算术小达人</h1>
+            <button id="sound" class="sound-btn" title="音效开关" aria-label="音效开关">🔊</button>
+        </div>
+
+        <div class="stats">
+            <div><span class="label">得分</span><strong id="score">0</strong></div>
+            <div><span class="label">连对</span><strong id="streak">0</strong></div>
+            <div><span class="label">答对</span><strong id="accuracy">0 / 0</strong></div>
+        </div>
+
+        <div class="levels">
+            <button class="level-btn active" data-max="10">10 以内</button>
+            <button class="level-btn" data-max="20">20 以内</button>
+            <button class="level-btn" data-max="100">100 以内</button>
+        </div>
+
+        <div class="modes">
+            <button class="mode-btn active" data-op="+">加法</button>
+            <button class="mode-btn" data-op="-">减法</button>
+            <button class="mode-btn" data-op="mix">加减混合</button>
+        </div>
+
+        <div id="question" class="question">
+            <div class="equation">
+                <div class="term">
+                    <span class="num" id="numA">1</span>
+                    <div class="fruits" id="fruitsA"></div>
+                </div>
+                <span class="op" id="op">+</span>
+                <div class="term">
+                    <span class="num" id="numB">1</span>
+                    <div class="fruits" id="fruitsB"></div>
+                </div>
+                <span class="op">=</span>
+                <span class="op">?</span>
+            </div>
+        </div>
+        <div id="feedback" class="feedback"></div>
+        <div id="options" class="options"></div>
+
+        <button id="restart" class="restart">重新开始</button>
+    </div>
+
+    <script>
+        const PRAISE = ['太棒了！', '答对啦！', '真厉害！', '好聪明！', '做得好！'];
+        const FRUITS = ['🍎', '🍌', '🍓', '🍇', '🍉', '🍊', '🍒', '🍑', '🥝', '🍍', '🍐', '🍋'];
+
+        const questionEl = document.getElementById('question');
+        const opEl = document.getElementById('op');
+        const numAEl = document.getElementById('numA');
+        const numBEl = document.getElementById('numB');
+        const fruitsAEl = document.getElementById('fruitsA');
+        const fruitsBEl = document.getElementById('fruitsB');
+        const feedbackEl = document.getElementById('feedback');
+        const optionsEl = document.getElementById('options');
+        const scoreEl = document.getElementById('score');
+        const streakEl = document.getElementById('streak');
+        const accuracyEl = document.getElementById('accuracy');
+        const soundBtn = document.getElementById('sound');
+        const restartBtn = document.getElementById('restart');
+        const levelBtns = [...document.querySelectorAll('.level-btn')];
+        const modeBtns = [...document.querySelectorAll('.mode-btn')];
+
+        let maxSum = 10;
+        let opMode = '+';
+        let score = 0;
+        let streak = 0;
+        let correctCount = 0;
+        let wrongCount = 0;
+        let current = null;
+        let locked = false;
+        let nextTimer = null;
+        let soundOn = true;
+        let audioCtx = null;
+
+        function makeQuestion(max, op) {
+            const kind = op === 'mix' ? (Math.random() < 0.5 ? '+' : '-') : op;
+            if (kind === '-') {
+                const a = 2 + Math.floor(Math.random() * (max - 1));
+                const b = 1 + Math.floor(Math.random() * a);
+                return { a, b, op: '-', result: a - b };
+            }
+            const a = 1 + Math.floor(Math.random() * (max - 1));
+            const b = 1 + Math.floor(Math.random() * (max - a));
+            return { a, b, op: '+', result: a + b };
+        }
+
+        function makeOptions(sum) {
+            const opts = new Set([sum]);
+            const deltas = [-10, -5, -3, -2, -1, 1, 2, 3, 5, 10];
+            let guard = 0;
+            while (opts.size < 4 && guard++ < 50) {
+                const d = deltas[Math.floor(Math.random() * deltas.length)];
+                const v = sum + d;
+                if (v >= 0) opts.add(v);
+            }
+            let extra = 1;
+            while (opts.size < 4) opts.add(sum + extra++);
+            return [...opts].sort(() => Math.random() - 0.5);
+        }
+
+        function pickFruit() {
+            return FRUITS[Math.floor(Math.random() * FRUITS.length)];
+        }
+
+        function renderFruits(el, emoji, count, size) {
+            el.style.fontSize = size;
+            el.replaceChildren(...Array.from({ length: count }, () => {
+                const s = document.createElement('span');
+                s.textContent = emoji;
+                return s;
+            }));
+        }
+
+        function tone(freq, delay, dur, type = 'sine', vol = 0.16) {
+            if (!soundOn) return;
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                audioCtx = new Ctx();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const t = audioCtx.currentTime + delay;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+        }
+
+        function playCorrect() {
+            tone(523.25, 0, 0.14);
+            tone(659.25, 0.1, 0.14);
+            tone(783.99, 0.2, 0.24);
+        }
+
+        function playWrong() {
+            tone(220, 0, 0.18, 'triangle', 0.2);
+            tone(174.61, 0.16, 0.3, 'triangle', 0.2);
+        }
+
+        function updateStats() {
+            scoreEl.textContent = score;
+            streakEl.textContent = streak;
+            accuracyEl.textContent = `${correctCount} / ${correctCount + wrongCount}`;
+        }
+
+        function newQuestion() {
+            if (nextTimer !== null) {
+                clearTimeout(nextTimer);
+                nextTimer = null;
+            }
+            locked = false;
+            current = makeQuestion(maxSum, opMode);
+            const emoji = pickFruit();
+            opEl.textContent = current.op;
+            numAEl.textContent = current.a;
+            numBEl.textContent = current.b;
+            const biggest = Math.max(current.a, current.b);
+            const size = biggest <= 10 ? '1.5rem' : biggest <= 20 ? '1.05rem' : '0.78rem';
+            renderFruits(fruitsAEl, emoji, current.a, size);
+            renderFruits(fruitsBEl, emoji, current.b, size);
+            questionEl.style.animation = 'none';
+            void questionEl.offsetWidth;
+            questionEl.style.animation = '';
+            feedbackEl.textContent = '';
+            feedbackEl.className = 'feedback';
+
+            optionsEl.replaceChildren(...makeOptions(current.result).map((v) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = v;
+                btn.addEventListener('click', () => answer(v, btn));
+                return btn;
+            }));
+        }
+
+        function answer(value, btn) {
+            if (locked) return;
+            locked = true;
+            optionsEl.querySelectorAll('.option-btn').forEach((b) => { b.disabled = true; });
+
+            if (value === current.result) {
+                streak++;
+                correctCount++;
+                score += 10 + Math.min(streak - 1, 5) * 2;
+                btn.classList.add('correct');
+                feedbackEl.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+                feedbackEl.className = 'feedback good';
+                playCorrect();
+                updateStats();
+                nextTimer = setTimeout(newQuestion, 900);
+            } else {
+                streak = 0;
+                wrongCount++;
+                btn.classList.add('wrong');
+                optionsEl.querySelectorAll('.option-btn').forEach((b) => {
+                    if (Number(b.textContent) === current.result) b.classList.add('correct');
+                });
+                feedbackEl.textContent = `没关系，正确答案是 ${current.result}`;
+                feedbackEl.className = 'feedback bad';
+                playWrong();
+                updateStats();
+                nextTimer = setTimeout(newQuestion, 1700);
+            }
+        }
+
+        function reset() {
+            if (nextTimer !== null) {
+                clearTimeout(nextTimer);
+                nextTimer = null;
+            }
+            score = 0;
+            streak = 0;
+            correctCount = 0;
+            wrongCount = 0;
+            updateStats();
+            newQuestion();
+        }
+
+        levelBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const m = Number(btn.dataset.max);
+                if (m === maxSum) return;
+                maxSum = m;
+                levelBtns.forEach((b) => b.classList.toggle('active', b === btn));
+                reset();
+            });
+        });
+
+        modeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (btn.dataset.op === opMode) return;
+                opMode = btn.dataset.op;
+                modeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+                reset();
+            });
+        });
+
+        soundBtn.addEventListener('click', () => {
+            soundOn = !soundOn;
+            soundBtn.textContent = soundOn ? '🔊' : '🔇';
+        });
+
+        restartBtn.addEventListener('click', reset);
+
+        reset();
+    </script>
+</body>
+</html>
